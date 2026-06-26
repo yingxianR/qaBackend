@@ -5,15 +5,12 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="88997112-c711-428c-a83c-fe149e92790d" name="Default Changelist" comment="">
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/qaBackend.iml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/doc/input.xlsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/doc/output.xlsx" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/config/CorsConfig.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/DownloadFileUtil.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/LoginUtil.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/UploadFileUtil.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/resources/application.properties" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/controller/aliyun/aliyunController.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/service/aliyun/aliyunService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/controller/dhb/DhbController.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/ywdx/qa/controller/dhb/dhbController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/maven-status/maven-compiler-plugin/compile/default-compile/createdFiles.lst" beforeDir="false" afterPath="$PROJECT_DIR$/target/maven-status/maven-compiler-plugin/compile/default-compile/createdFiles.lst" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/maven-status/maven-compiler-plugin/compile/default-compile/inputFiles.lst" beforeDir="false" afterPath="$PROJECT_DIR$/target/maven-status/maven-compiler-plugin/compile/default-compile/inputFiles.lst" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -32,17 +29,16 @@
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
   <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/pom.xml" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/QaApplication.java" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/controller/aliyun/aliyunController.java" root0="SKIP_INSPECTION" />
+    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/controller/dhb/dhbController.java" root0="SKIP_INSPECTION" />
     <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/dto/Results.java" root0="SKIP_INSPECTION" />
+    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/DownloadFileUtil.java" root0="SKIP_HIGHLIGHTING" />
+    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/MysqlUtil.java" root0="SKIP_INSPECTION" />
     <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/ReadExcelUtil.java" root0="SKIP_INSPECTION" />
     <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/ResultUtils.java" root0="SKIP_INSPECTION" />
-    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/QaApplication.java" root0="SKIP_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/UploadFile.java" root0="SKIP_INSPECTION" />
-    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/DownloadFile.java" root0="SKIP_INSPECTION" />
-    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/MysqlUtil.java" root0="SKIP_INSPECTION" />
-    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/utils/PriceReport.java" root0="SKIP_HIGHLIGHTING" />
-    <setting file="file://$PROJECT_DIR$/src/main/java/com/ywdx/qa/controller/dhb/DhbController.java" root0="SKIP_INSPECTION" />
     <setting file="file://$PROJECT_DIR$/src/test/java/ReadExcelUtilTest.java" root0="SKIP_INSPECTION" />
-    <setting file="file://$PROJECT_DIR$/pom.xml" root0="SKIP_HIGHLIGHTING" />
   </component>
   <component name="InvalidFacetManager">
     <ignored-facets>
@@ -68,13 +64,14 @@
     "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "master",
+    "git-widget-placeholder": "main",
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "/Users/sunjian/Desktop/project/ywdx/code/QaPlatform/qaBackend",
+    "nodejs_package_manager_path": "npm",
     "project.structure.last.edited": "项目",
-    "project.structure.proportion": "0.0",
+    "project.structure.proportion": "0.15",
     "project.structure.side.proportion": "0.0",
-    "settings.editor.selected.configurable": "editor.preferences.fonts.default",
+    "settings.editor.selected.configurable": "preferences.pluginManager",
     "vue.rearranger.settings.migration": "true",
     "应用程序.QaApplication.executor": "Run"
   }
@@ -127,7 +124,7 @@
       <module name="qa-backend" />
       <extension name="coverage">
         <pattern>
-          <option name="PATTERN" value="com.ywdx.qa.utils.*" />
+          <option name="PATTERN" value="com.ywdx.qa.utils.aliyunxiao.*" />
           <option name="ENABLED" value="true" />
         </pattern>
       </extension>
@@ -198,7 +195,12 @@
       <workItem from="1774341798187" duration="1386000" />
       <workItem from="1778033115335" duration="34000" />
       <workItem from="1778655788405" duration="10064000" />
-      <workItem from="1781255598059" duration="8575000" />
+      <workItem from="1781255598059" duration="9262000" />
+      <workItem from="1781577528973" duration="785000" />
+      <workItem from="1781578481238" duration="15383000" />
+      <workItem from="1782377556457" duration="2672000" />
+      <workItem from="1782381882854" duration="381000" />
+      <workItem from="1782382310505" duration="2747000" />
     </task>
     <servers />
   </component>

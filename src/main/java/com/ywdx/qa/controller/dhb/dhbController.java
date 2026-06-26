@@ -23,8 +23,8 @@ import java.util.Map;
 
 @Api("DHB")
 @RestController
-@RequestMapping(value = "/qaPlatform")
-public class DhbController {
+@RequestMapping(value = "/qaPlatform/dhb")
+public class dhbController {
 
     @Autowired
     DhbService dhbService;
@@ -37,6 +37,8 @@ public class DhbController {
             throws UnsupportedEncodingException {
         return dhbService.creatProject(params, request);
     }
+
+
 
     @ApiOperation("微信提取ai批量识别")
     @PostMapping("/aiReadExcel")
