@@ -60,9 +60,9 @@ public class HealthAnalysisService {
     private static final Set<String> BACKEND_OWNER_NAMES = new HashSet<>(Arrays.asList("大和", "阿走"));
     private static final Set<String> FRONTEND_OWNER_NAMES = new HashSet<>(Arrays.asList("伏念", "格斯", "楚岚", "菲菲"));
     private static final Set<String> TEST_OWNER_NAMES = new HashSet<>(Arrays.asList("阿纲", "金水", "琪琪"));
+    private static final ConcurrentHashMap<String, Map<String, Object>> REQUIREMENT_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, List<Object>> EFFORT_RECORD_CACHE = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, List<Object>> RELATION_RECORD_CACHE = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, Map<String, Object>> WORKITEM_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, List<Map<String, Object>>> RELATED_BUG_CACHE = new ConcurrentHashMap<>();
 
     @Autowired
     private RestTemplate restTemplate;
@@ -90,7 +90,7 @@ public class HealthAnalysisService {
         try {
             HttpHeaders headers = buildHeaders(token);
             List<Map<String, Object>> requirements = searchWorkitems(domain, organizationId, headers, buildSearchWorkitemsBody(params));
-            appendEffortRecords(requirements, domain, organizationId, headers);
+            appendEffortRecords(requirements, domain, organizationId, headers, isForceRefresh(params));
 
             boolean onlyWithEffort = Boolean.parseBoolean(String.valueOf(getValue(params, "onlyWithEffort", true)));
             List<Map<String, Object>> filtered = new ArrayList<>();
@@ -101,6 +101,10 @@ public class HealthAnalysisService {
                 }
             }
             filtered.sort(workitemCreateDescComparator());
+            cacheRequirements(organizationId, filtered);
+            if (isForceRefresh(params)) {
+                buildRequirementBugMap(filtered, domain, organizationId, headers, true);
+            }
 
             Map<String, Object> data = new HashMap<>();
             data.put("list", filtered);
@@ -138,10 +142,11 @@ public class HealthAnalysisService {
 
         try {
             HttpHeaders headers = buildHeaders(token);
+            boolean forceRefresh = isForceRefresh(params);
             List<Map<String, Object>> requirements = getAnalysisRequirements(domain, organizationId, headers, params);
             requirements.sort(workitemCreateDescComparator());
 
-            Map<String, List<Map<String, Object>>> relatedBugMap = buildRequirementBugMap(requirements, domain, organizationId, headers);
+            Map<String, List<Map<String, Object>>> relatedBugMap = buildRequirementBugMap(requirements, domain, organizationId, headers, forceRefresh);
             List<Map<String, Object>> rows = analyzeRequirements(requirements, relatedBugMap, spaceId);
             Map<String, Object> data = new HashMap<>();
             data.put("list", rows);
@@ -376,7 +381,7 @@ public class HealthAnalysisService {
         return Math.max(1, a);
     }
 
-    private Map<String, List<Map<String, Object>>> buildRequirementBugMap(List<Map<String, Object>> requirements, String domain, String organizationId, HttpHeaders headers) {
+    private Map<String, List<Map<String, Object>>> buildRequirementBugMap(List<Map<String, Object>> requirements, String domain, String organizationId, HttpHeaders headers, boolean forceRefresh) {
         ConcurrentHashMap<String, ConcurrentHashMap<String, Map<String, Object>>> bugMap = new ConcurrentHashMap<>();
         for (Map<String, Object> requirement : requirements) {
             bugMap.put(getWorkitemId(requirement), new ConcurrentHashMap<>());
@@ -387,7 +392,13 @@ public class HealthAnalysisService {
 
         // 云效会在需求详情页同步展示关联缺陷，因此测试周期只按需求侧关联项里的 Bug 计算。
         for (Map<String, Object> requirement : requirements) {
-            for (Map<String, Object> bug : getRelatedBugs(requirement, domain, organizationId, headers)) {
+            String requirementId = getWorkitemId(requirement);
+            List<Map<String, Object>> bugs = forceRefresh ? null : getCachedRelatedBugs(organizationId, requirementId);
+            if (bugs == null) {
+                bugs = getRelatedBugs(requirement, domain, organizationId, headers);
+                cacheRelatedBugs(organizationId, requirementId, bugs);
+            }
+            for (Map<String, Object> bug : bugs) {
                 putRelatedBug(bugMap, getWorkitemId(requirement), bug);
             }
         }
@@ -399,6 +410,44 @@ public class HealthAnalysisService {
             result.put(entry.getKey(), bugs);
         }
         return result;
+    }
+
+    private void cacheRequirements(String organizationId, List<Map<String, Object>> requirements) {
+        for (Map<String, Object> requirement : requirements) {
+            String requirementId = getWorkitemId(requirement);
+            if (!isBlank(requirementId)) {
+                REQUIREMENT_CACHE.put(buildCacheKey(organizationId, requirementId), new HashMap<>(requirement));
+            }
+        }
+    }
+
+    private Map<String, Object> getCachedRequirement(String organizationId, String requirementId) {
+        Map<String, Object> cached = REQUIREMENT_CACHE.get(buildCacheKey(organizationId, requirementId));
+        return cached == null ? null : new HashMap<>(cached);
+    }
+
+    private void cacheRelatedBugs(String organizationId, String requirementId, List<Map<String, Object>> bugs) {
+        List<Map<String, Object>> copiedBugs = new ArrayList<>();
+        for (Map<String, Object> bug : bugs) {
+            copiedBugs.add(new HashMap<>(bug));
+        }
+        RELATED_BUG_CACHE.put(buildCacheKey(organizationId, requirementId), copiedBugs);
+    }
+
+    private List<Map<String, Object>> getCachedRelatedBugs(String organizationId, String requirementId) {
+        List<Map<String, Object>> cached = RELATED_BUG_CACHE.get(buildCacheKey(organizationId, requirementId));
+        if (cached == null) {
+            return null;
+        }
+        List<Map<String, Object>> copiedBugs = new ArrayList<>();
+        for (Map<String, Object> bug : cached) {
+            copiedBugs.add(new HashMap<>(bug));
+        }
+        return copiedBugs;
+    }
+
+    private String buildCacheKey(String organizationId, String workitemId) {
+        return organizationId + ":" + workitemId;
     }
 
     private void putRelatedBug(ConcurrentHashMap<String, ConcurrentHashMap<String, Map<String, Object>>> bugMap, String requirementId, Map<String, Object> bug) {
@@ -470,25 +519,32 @@ public class HealthAnalysisService {
     }
 
     private List<Map<String, Object>> getAnalysisRequirements(String domain, String organizationId, HttpHeaders headers, Map<String, Object> params) {
+        boolean forceRefresh = isForceRefresh(params);
         List<String> selectedIds = getStringList(params.get("requirementIds"));
         if (!selectedIds.isEmpty() && !selectedIds.contains("ALL")) {
             List<Map<String, Object>> requirements = new ArrayList<>();
             for (String requirementId : selectedIds) {
-                Map<String, Object> requirement = getWorkitem(domain, organizationId, headers, requirementId);
+                Map<String, Object> requirement = forceRefresh ? null : getCachedRequirement(organizationId, requirementId);
+                if (requirement == null) {
+                    requirement = getWorkitem(domain, organizationId, headers, requirementId);
+                }
                 if (requirement != null) {
                     requirements.add(requirement);
                 }
             }
-            appendEffortRecords(requirements, domain, organizationId, headers);
+            appendEffortRecords(requirements, domain, organizationId, headers, forceRefresh);
+            cacheRequirements(organizationId, requirements);
             return requirements;
         }
 
         List<Map<String, Object>> requirements = searchWorkitems(domain, organizationId, headers, buildSearchWorkitemsBody(params));
-        appendEffortRecords(requirements, domain, organizationId, headers);
-        return filterSelectedRequirements(requirements, params);
+        appendEffortRecords(requirements, domain, organizationId, headers, forceRefresh);
+        List<Map<String, Object>> filtered = filterSelectedRequirements(requirements, params);
+        cacheRequirements(organizationId, filtered);
+        return filtered;
     }
 
-    private void appendEffortRecords(List<Map<String, Object>> workitems, String domain, String organizationId, HttpHeaders headers) {
+    private void appendEffortRecords(List<Map<String, Object>> workitems, String domain, String organizationId, HttpHeaders headers, boolean forceRefresh) {
         if (workitems.isEmpty()) {
             return;
         }
@@ -497,7 +553,7 @@ public class HealthAnalysisService {
         try {
             List<CompletableFuture<Void>> futures = new ArrayList<>();
             for (Map<String, Object> workitem : workitems) {
-                futures.add(CompletableFuture.runAsync(() -> workitem.put("effortRecords", listEffortRecords(domain, organizationId, headers, getWorkitemId(workitem))), executorService));
+                futures.add(CompletableFuture.runAsync(() -> workitem.put("effortRecords", listEffortRecords(domain, organizationId, headers, getWorkitemId(workitem), forceRefresh)), executorService));
             }
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
         } finally {
@@ -513,12 +569,12 @@ public class HealthAnalysisService {
         }
     }
 
-    private List<Object> listEffortRecords(String domain, String organizationId, HttpHeaders headers, String workitemId) {
+    private List<Object> listEffortRecords(String domain, String organizationId, HttpHeaders headers, String workitemId, boolean forceRefresh) {
         if (isBlank(workitemId)) {
             return new ArrayList<>();
         }
         String cacheKey = organizationId + ":effort:" + workitemId;
-        List<Object> cached = EFFORT_RECORD_CACHE.get(cacheKey);
+        List<Object> cached = forceRefresh ? null : EFFORT_RECORD_CACHE.get(cacheKey);
         if (cached != null) {
             return new ArrayList<>(cached);
         }
@@ -539,11 +595,6 @@ public class HealthAnalysisService {
         if (isBlank(workitemId)) {
             return new ArrayList<>();
         }
-        String cacheKey = organizationId + ":relation:" + workitemId + ":ASSOCIATED";
-        List<Object> cached = RELATION_RECORD_CACHE.get(cacheKey);
-        if (cached != null) {
-            return new ArrayList<>(cached);
-        }
         String url = UriComponentsBuilder.newInstance()
                 .scheme("https")
                 .host(domain)
@@ -553,19 +604,12 @@ public class HealthAnalysisService {
                 .toUriString();
         HttpEntity<Object> requestEntity = new HttpEntity<>(headers);
         ResponseEntity<Object> response = restTemplate.exchange(url, HttpMethod.GET, requestEntity, Object.class);
-        List<Object> records = parseListBody(response.getBody());
-        RELATION_RECORD_CACHE.put(cacheKey, records);
-        return new ArrayList<>(records);
+        return parseListBody(response.getBody());
     }
 
     private Map<String, Object> getWorkitem(String domain, String organizationId, HttpHeaders headers, String workitemId) {
         if (isBlank(workitemId)) {
             return null;
-        }
-        String cacheKey = organizationId + ":workitem:" + workitemId;
-        Map<String, Object> cached = WORKITEM_CACHE.get(cacheKey);
-        if (cached != null) {
-            return new HashMap<>(cached);
         }
         String url = UriComponentsBuilder.newInstance()
                 .scheme("https")
@@ -577,7 +621,6 @@ public class HealthAnalysisService {
         ResponseEntity<Object> response = restTemplate.exchange(url, HttpMethod.GET, requestEntity, Object.class);
         Map<String, Object> workitem = asMap(response.getBody());
         if (workitem != null) {
-            WORKITEM_CACHE.put(cacheKey, workitem);
             return new HashMap<>(workitem);
         }
         return null;
@@ -1038,6 +1081,10 @@ public class HealthAnalysisService {
         }
         Object value = params.get(key);
         return value == null ? defaultValue : value;
+    }
+
+    private boolean isForceRefresh(Map<String, Object> params) {
+        return Boolean.parseBoolean(String.valueOf(getValue(params, "forceRefresh", true)));
     }
 
     private String getString(Map<String, Object> params, String key) {
