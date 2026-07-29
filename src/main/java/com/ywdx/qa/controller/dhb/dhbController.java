@@ -21,9 +21,9 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.util.Map;
 
-@Api("DHB")
+@Api("工具")
 @RestController
-@RequestMapping(value = "/qaPlatform/dhb")
+@RequestMapping(value = "/qaPlatform/tool")
 public class dhbController {
 
     @Autowired
