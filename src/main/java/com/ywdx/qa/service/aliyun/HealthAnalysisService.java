@@ -221,10 +221,10 @@ public class HealthAnalysisService {
         LocalDate maxEnd = null;
 
         for (Object effortRecord : effortRecords) {
-            if (!(effortRecord instanceof Map)) {
+            Map<String, Object> record = asMap(effortRecord);
+            if (record == null) {
                 continue;
             }
-            Map<String, Object> record = (Map<String, Object>) effortRecord;
             if (!isDevelopmentEffort(record)) {
                 continue;
             }
@@ -412,9 +412,6 @@ public class HealthAnalysisService {
         LinkedHashMap<String, Map<String, Object>> bugMap = new LinkedHashMap<>();
         String requirementId = getWorkitemId(requirement);
         for (Object relationObject : listRelationRecords(domain, organizationId, headers, getWorkitemId(requirement))) {
-            if (!(relationObject instanceof Map)) {
-                continue;
-            }
             Map<String, Object> relation = asMap(relationObject);
             if (relation == null) {
                 continue;
@@ -671,10 +668,6 @@ public class HealthAnalysisService {
         return CATEGORY_BUG.equalsIgnoreCase(categoryId) || "缺陷".equals(typeName);
     }
 
-    private boolean isClosedStatus(Map<String, Object> workitem) {
-        return CLOSED_STATUS_IDS.contains(getNestedString(workitem, "status", "id")) || "已关闭".equals(getStatusName(workitem));
-    }
-
     private Comparator<Map<String, Object>> workitemCreateDescComparator() {
         return (a, b) -> compareDateTime(b.get("gmtCreate"), a.get("gmtCreate"));
     }
@@ -856,29 +849,6 @@ public class HealthAnalysisService {
         return left.isAfter(right) ? left : right;
     }
 
-    private String getActivityStatusId(Object value) {
-        List<Object> list = value instanceof List ? (List<Object>) value : (value == null ? new ArrayList<>() : Collections.singletonList(value));
-        for (Object item : list) {
-            if (item instanceof Map) {
-                Map<?, ?> status = (Map<?, ?>) item;
-                Object id = status.get("identifier");
-                if (id == null) {
-                    id = status.get("id");
-                }
-                if (id == null) {
-                    id = status.get("value");
-                }
-                if (id == null) {
-                    id = status.get("displayValue");
-                }
-                if (id != null) {
-                    return String.valueOf(id);
-                }
-            }
-        }
-        return "";
-    }
-
     private String getStatusName(Map<String, Object> workitem) {
         String displayName = getNestedString(workitem, "status", "displayName");
         if (!isBlank(displayName)) {
@@ -889,10 +859,10 @@ public class HealthAnalysisService {
 
     private String getPriorityName(Map<String, Object> workitem) {
         for (Object fieldObject : getList(workitem.get("customFieldValues"))) {
-            if (!(fieldObject instanceof Map)) {
+            Map<String, Object> field = asMap(fieldObject);
+            if (field == null) {
                 continue;
             }
-            Map<String, Object> field = (Map<String, Object>) fieldObject;
             String fieldId = getStringValue(field.get("fieldId"), "");
             String fieldName = getStringValue(field.get("fieldName"), "");
             if (!"priority".equals(fieldId) && !"优先级".equals(fieldName)) {
@@ -1000,22 +970,32 @@ public class HealthAnalysisService {
 
     private List<Object> parseListBody(Object body) {
         if (body instanceof List) {
-            return (List<Object>) body;
+            return asObjectList(body);
         }
         if (body instanceof Map) {
             Object list = ((Map<?, ?>) body).get("list");
             if (list instanceof List) {
-                return (List<Object>) list;
+                return asObjectList(list);
             }
             Object data = ((Map<?, ?>) body).get("data");
             if (data instanceof List) {
-                return (List<Object>) data;
+                return asObjectList(data);
             }
         }
         return new ArrayList<>();
     }
 
     private List<Object> getList(Object value) {
+        return value instanceof List ? asObjectList(value) : new ArrayList<>();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> asMap(Object value) {
+        return value instanceof Map ? (Map<String, Object>) value : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> asObjectList(Object value) {
         return value instanceof List ? (List<Object>) value : new ArrayList<>();
     }
 
